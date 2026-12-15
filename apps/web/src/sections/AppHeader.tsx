@@ -22,7 +22,8 @@ import {
   type TransportMode
 } from '../hooks/use-transport-selection'
 import type { Theme } from '../theme'
-import type { SerialConnectionProfile } from '../serial-connection-settings'
+import type { SerialConnectionSettings } from '../serial-connection-settings'
+import { SerialConnectionOptions } from '../SerialConnectionOptions'
 
 // The wiki is served at arduconfigurator.com/wiki (same-origin subpath). Kept
 // behind a single constant so it's trivial to repoint; opens in a new tab.
@@ -38,8 +39,8 @@ export interface HeaderSensorItem {
 export interface AppHeaderProps {
   snapshot: ConfiguratorSnapshot
   transportMode: TransportMode
-  serialProfile: SerialConnectionProfile
-  onSerialProfileChange: (profile: SerialConnectionProfile) => void
+  serialSettings: SerialConnectionSettings
+  onSerialSettingsChange: (settings: SerialConnectionSettings) => void
   busyAction: string | undefined
   websocketUrl: string
   webSerialSupported: boolean
@@ -75,8 +76,8 @@ export interface AppHeaderProps {
 export function AppHeader({
   snapshot,
   transportMode,
-  serialProfile,
-  onSerialProfileChange,
+  serialSettings,
+  onSerialSettingsChange,
   busyAction,
   websocketUrl,
   webSerialSupported,
@@ -222,17 +223,10 @@ export function AppHeader({
           {tcpSupported ? <option value="tcp">TCP (direct)</option> : null}
         </select>
         {transportMode === 'web-serial' ? (
-          <select
-            data-testid="serial-profile-select"
-            aria-label="Serial connection"
-            value={serialProfile}
-            onChange={(event) => onSerialProfileChange(event.target.value as SerialConnectionProfile)}
-            disabled={busyAction !== undefined || snapshot.connection.kind === 'connected'}
-          >
-            <option value="usb">Flight controller USB · 115200</option>
-            <option value="elrs">ExpressLRS MAVLink · 460800</option>
-          </select>
+          <SerialConnectionOptions compact settings={serialSettings} onChange={onSerialSettingsChange}
+            disabled={busyAction !== undefined || snapshot.connection.kind === 'connected' || snapshot.connection.kind === 'connecting'} />
         ) : null}
+
         {transportMode === 'websocket' ? (
           <input
             data-testid="websocket-url-input"

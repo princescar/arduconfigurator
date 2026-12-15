@@ -34,7 +34,7 @@ import {
 import { getDesktopBridge } from './desktop-bridge'
 import { DesktopSocketTransport } from './desktop-socket-transport'
 import type { TransportMode } from './hooks/use-transport-selection'
-import { serialConnectionSettings, type SerialConnectionProfile } from './serial-connection-settings'
+import { DEFAULT_SERIAL_SETTINGS, serialTransportSettings, type SerialConnectionSettings } from './serial-connection-settings'
 
 // Web Serial's SerialOptions.bufferSize defaults to a tiny 255 bytes, which
 // throttles every fast inbound burst ArduPilot sends:
@@ -93,12 +93,12 @@ export function createRuntime(
   // than the recorder itself — preserves this factory's pure shape and lets the
   // App control recording lifecycle independently of runtime construction.
   sessionHooks?: MavlinkSessionOptions,
-  serialProfile: SerialConnectionProfile = 'usb'
+  serialSettings: SerialConnectionSettings = DEFAULT_SERIAL_SETTINGS
 ): ArduPilotConfiguratorRuntime {
   const transport = (() => {
     if (mode === 'web-serial') {
       return new WebSerialTransport('browser-serial', {
-        ...serialConnectionSettings(serialProfile),
+        ...serialTransportSettings(serialSettings),
         bufferSize: WEB_SERIAL_READ_BUFFER_BYTES,
         port: serialPort,
         onPortSelected: onSerialPortSelected

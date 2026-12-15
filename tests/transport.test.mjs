@@ -198,13 +198,13 @@ test('WebSocketTransport: disconnect() during connect detaches connect-phase lis
   await transport.disconnect()
 })
 
-test('WebSerialTransport applies ELRS DTR/RTS before reporting connected and reapplies them on reconnect', async () => {
+test('WebSerialTransport applies custom framing and DTR/RTS before reporting connected and reapplies them on reconnect', async () => {
   const events = []
   const port = {
     readable: new ReadableStream(),
     writable: new WritableStream(),
     async open(options) {
-      events.push(['open', options.baudRate])
+      events.push(['open', options])
       // Reopening a real port creates fresh streams after cancel().
       this.readable = new ReadableStream()
       this.writable = new WritableStream()
@@ -212,8 +212,8 @@ test('WebSerialTransport applies ELRS DTR/RTS before reporting connected and rea
     async setSignals(signals) { events.push(['signals', signals]) },
     async close() { events.push(['close']) }
   }
-  const transport = new WebSerialTransport('elrs', {
-    baudRate: 460800,
+  const transport = new WebSerialTransport('custom-serial', {
+    baudRate: 460800, dataBits: 7, stopBits: 2, parity: 'even', flowControl: 'none',
     signals: { dataTerminalReady: false, requestToSend: false },
     port
   })
@@ -225,7 +225,7 @@ test('WebSerialTransport applies ELRS DTR/RTS before reporting connected and rea
     await transport.disconnect()
   }
   assert.deepEqual(events, Array.from({ length: 2 }, () => [
-    ['open', 460800],
+    ['open', { baudRate: 460800, bufferSize: undefined, dataBits: 7, stopBits: 2, parity: 'even', flowControl: 'none' }],
     ['signals', { dataTerminalReady: false, requestToSend: false }],
     ['connected'],
     ['close']

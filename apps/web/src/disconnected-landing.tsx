@@ -2,7 +2,8 @@ import { useState, type ChangeEvent } from 'react'
 
 import { FirmwareFlasher } from './firmware/FirmwareFlasher'
 import { relayFirmwareSource, relayHexFirmwareSource } from './firmware/firmware-index-source'
-import type { SerialConnectionProfile } from './serial-connection-settings'
+import type { SerialConnectionSettings } from './serial-connection-settings'
+import { SerialConnectionOptions } from './SerialConnectionOptions'
 
 export type LandingTransportMode =
   | 'demo'
@@ -17,8 +18,8 @@ export type LandingTransportMode =
 
 export interface DisconnectedLandingProps {
   transportMode: LandingTransportMode
-  serialProfile: SerialConnectionProfile
-  onSerialProfileChange: (profile: SerialConnectionProfile) => void
+  serialSettings: SerialConnectionSettings
+  onSerialSettingsChange: (settings: SerialConnectionSettings) => void
   onTransportModeChange: (mode: LandingTransportMode) => void
   webSerialSupported: boolean
   /** WebUSB serial is reachable (Android). Adds the USB (WebUSB) option. */
@@ -67,8 +68,8 @@ const CAPABILITIES: readonly CapabilityCard[] = [
 export function DisconnectedLanding(props: DisconnectedLandingProps) {
   const {
     transportMode,
-    serialProfile,
-    onSerialProfileChange,
+    serialSettings,
+    onSerialSettingsChange,
     onTransportModeChange,
     webSerialSupported,
     webUsbSerialAvailable = false,
@@ -164,24 +165,7 @@ export function DisconnectedLanding(props: DisconnectedLandingProps) {
           </label>
 
           {transportMode === 'web-serial' ? (
-            <label className="landing__field landing__field--wide">
-              <span>Serial connection</span>
-              <select
-                data-testid="landing-serial-profile-select"
-                value={serialProfile}
-                onChange={(event) => onSerialProfileChange(event.target.value as SerialConnectionProfile)}
-                disabled={connectDisabled}
-              >
-                <option value="usb">Flight controller USB · 115200</option>
-                <option value="elrs">ExpressLRS MAVLink · 460800</option>
-              </select>
-              {serialProfile === 'elrs' ? (
-                <small className="landing__hint" data-testid="landing-elrs-hint">
-                  Select the transmitter module's USB port. Enable MAVLink mode on the ELRS transmitter and receiver,
-                  and close QGroundControl or any other app using this port. DTR and RTS are held low.
-                </small>
-              ) : null}
-            </label>
+            <SerialConnectionOptions settings={serialSettings} onChange={onSerialSettingsChange} disabled={connectDisabled} />
           ) : null}
 
           {transportMode === 'websocket' ? (

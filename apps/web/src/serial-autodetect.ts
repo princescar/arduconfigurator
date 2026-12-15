@@ -9,7 +9,9 @@
 // for that heartbeat — the same signal QGroundControl's autoconnect uses.
 
 import { MavlinkSession, MavlinkV2Codec } from '@arduconfig/protocol-mavlink'
-import { WebSerialTransport, type WebSerialPortLike } from '@arduconfig/transport'
+import { WebSerialTransport, type WebSerialPortLike, type WebSerialTransportOptions } from '@arduconfig/transport'
+
+type SerialProbeSettings = number | Omit<WebSerialTransportOptions, 'port' | 'onPortSelected'>
 
 const MAV_TYPE_GCS = 6
 const DEFAULT_PROBE_TIMEOUT_MS = 2500
@@ -21,10 +23,12 @@ const DEFAULT_PROBE_TIMEOUT_MS = 2500
  */
 export async function probeSerialPortForMavlink(
   port: WebSerialPortLike,
-  baudRate: number,
+  settings: SerialProbeSettings,
   timeoutMs: number = DEFAULT_PROBE_TIMEOUT_MS
 ): Promise<boolean> {
-  const transport = new WebSerialTransport('serial-probe', { baudRate, port })
+  const transport = new WebSerialTransport('serial-probe', {
+    ...(typeof settings === 'number' ? { baudRate: settings } : settings), port
+  })
   const session = new MavlinkSession(transport, new MavlinkV2Codec())
   let found = false
   const unsubscribe = session.onMessage((envelope) => {
@@ -82,14 +86,14 @@ export interface MavlinkPortDetection {
  */
 export async function detectMavlinkPort(
   ports: readonly WebSerialPortLike[],
-  baudRate: number,
+  settings: SerialProbeSettings,
   timeoutMs: number = DEFAULT_PROBE_TIMEOUT_MS,
-  probe: (port: WebSerialPortLike, baudRate: number, timeoutMs: number) => Promise<boolean> = probeSerialPortForMavlink
+  probe: (port: WebSerialPortLike, settings: SerialProbeSettings, timeoutMs: number) => Promise<boolean> = probeSerialPortForMavlink
 ): Promise<MavlinkPortDetection> {
   const results: MavlinkPortDetection['results'] = []
   let mavlinkPort: WebSerialPortLike | undefined
   for (const port of ports) {
-    const hasMavlink = await probe(port, baudRate, timeoutMs)
+    const hasMavlink = await probe(port, settings, timeoutMs)
     results.push({ port, hasMavlink })
     if (hasMavlink) {
       mavlinkPort = port

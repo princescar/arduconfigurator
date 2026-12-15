@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { createArduCopterMockScenario } from '@arduconfig/protocol-mavlink'
 
 import type { WebSerialPortLike } from '@arduconfig/transport'
 
-import { detectMavlinkPort, orderPortsForDetection } from './serial-autodetect'
+import { detectMavlinkPort, orderPortsForDetection, probeSerialPortForMavlink } from './serial-autodetect'
 
 const fakePort = (id: string): WebSerialPortLike =>
   ({
@@ -14,6 +15,27 @@ const fakePort = (id: string): WebSerialPortLike =>
   }) as unknown as WebSerialPortLike
 
 describe('detectMavlinkPort', () => {
+  it('uses the chosen framing and control signals even while probing a port', async () => {
+    const events: unknown[] = []
+    let inbound: ReadableStreamDefaultController<Uint8Array>
+    const port = {
+      readable: new ReadableStream<Uint8Array>({ start(controller) { inbound = controller } }),
+      writable: new WritableStream<Uint8Array>({ write() {
+        events.push('heartbeat')
+        for (const frame of createArduCopterMockScenario().initialFrames) inbound.enqueue(frame)
+      } }),
+      open: async (options: unknown) => { events.push(options) },
+      setSignals: async (signals: unknown) => { events.push(signals) },
+      close: async () => {}
+    }
+    const settings = { baudRate: 230400, dataBits: 8 as const, stopBits: 2 as const, parity: 'even' as const,
+      flowControl: 'none' as const, signals: { dataTerminalReady: true, requestToSend: false } }
+    expect(await probeSerialPortForMavlink(port, settings, 200)).toBe(true)
+    const { signals, ...openSettings } = settings
+    expect(events[0]).toEqual({ ...openSettings, bufferSize: undefined })
+    expect(events.slice(1)).toEqual([signals, 'heartbeat'])
+  })
+
   it('returns the first port that streams MAVLink and stops probing the rest', async () => {
     const a = fakePort('a')
     const b = fakePort('b')

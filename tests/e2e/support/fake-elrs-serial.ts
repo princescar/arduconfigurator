@@ -6,6 +6,7 @@ import { createArduCopterMockScenario, MavlinkV2Codec } from '../../../packages/
 const scenario = createArduCopterMockScenario()
 const stats = {
   baudRates: [] as number[],
+  openOptions: [] as unknown[],
   signals: [] as Array<{ dataTerminalReady?: boolean; requestToSend?: boolean }>,
   otherPortOpens: 0,
   firstOutbound: [] as string[],
@@ -42,6 +43,7 @@ const radio = {
   async open(options: { baudRate: number }) {
     if (opened) throw new Error('Serial port is already open')
     stats.baudRates.push(options.baudRate)
+    stats.openOptions.push(options)
     if (options.baudRate !== 460800) throw new Error('ELRS requires 460800 baud')
     opened = true
     configured = false

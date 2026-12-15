@@ -11,7 +11,8 @@ Serial / USB (Web Serial)
 The default for a flight controller plugged into your computer over USB.
 
 1. Plug the flight controller into a USB port.
-2. Choose **Serial / USB** as the source and click **Connect**.
+2. Choose **Serial / USB** as the source. Open **Serial options** if needed,
+   then click **Connect**.
 3. The browser shows a port-picker dialog. Select the flight controller's port
    and confirm.
 
@@ -19,7 +20,8 @@ The default for a flight controller plugged into your computer over USB.
 
    Most ArduPilot boards expose **two USB serial ports**: one carries MAVLink,
    the other is SLCAN/console. The app probes for heartbeats to find the MAVLink
-   port. If the first port is silent, it tries the other. If you land on the
+   port when **Find MAVLink on other authorized ports** is enabled. If the
+   first port is silent, it tries the other. If you land on the
    wrong one, disconnect and reconnect.
 
    Boards of the same model share USB identifiers, so with several plugged in the app
@@ -34,34 +36,57 @@ The default for a flight controller plugged into your computer over USB.
    Windows. If **Serial / USB** is greyed out as *(n/a)*, this browser does not
    have it.
 
+Serial options
+~~~~~~~~~~~~~~
+
+The landing screen and header share one **Serial options** panel. It offers:
+
+* Baud rate, including custom positive integer values.
+* Data bits (7 or 8), parity (none, even or odd) and stop bits (1 or 2).
+* Flow control (none or hardware RTS/CTS).
+* DTR and RTS independently: browser default, low or high.
+* **Find MAVLink on other authorized ports**, for boards with separate
+  MAVLink and console interfaces. Turn this off to stay on the selected port.
+* Heartbeat timeout, from 1 to 60 seconds, used for connection, port search
+  and recovery.
+
+Defaults are 115200 baud, 8N1, no flow control and unchanged control lines.
+Settings are saved in this browser and reused for every open, including
+port detection and reconnects. Disconnect before editing them. Hardware
+flow control manages RTS, so the manual RTS control is disabled in that mode.
+The old USB/ELRS selection is migrated to equivalent editable values.
+
+Browsers apply explicit DTR/RTS levels only after opening the port, before
+MAVLink traffic. Some modules can still briefly reset at open.
+
 ExpressLRS MAVLink over USB
 -------------------------
 
-Select **Serial / USB**, then **ExpressLRS MAVLink · 460800** as the serial
-connection. Pick the **transmitter module's** USB serial port, not the handset
-or the flight controller. Close QGroundControl and other programs using that
-port before connecting.
+Select **Serial / USB**, open **Serial options**, and set:
 
-The profile uses 460800 baud and sets DTR and RTS low after opening the port,
-before sending MAVLink. Browsers can apply control signals only after open;
-some modules can still briefly reset at open. Configure both ELRS ends for
-MAVLink and configure the flight controller's receiver UART for MAVLink2 at
-the receiver's baud rate. This profile does not change any aircraft or radio
-parameters. Standalone operation uses ELRS settings saved for Model ID 0.
+* Baud rate: **460800**.
+* Data bits: **8**, parity: **None**, stop bits: **1**.
+* Flow control: **None**, DTR: **Low**, RTS: **Low**.
+* **Find MAVLink on other authorized ports**: off.
+* Heartbeat timeout: **12 seconds**.
 
-The connection profile is saved in this browser and reused on reconnect.
-ELRS does not run the direct-USB MAVLink/SLCAN port scan: a radio may need our
-outgoing GCS heartbeat before it forwards telemetry, so a silent radio must
-not cause a switch to a different connected aircraft. Use **Choose a different
-port** to select another module. Web Serial exposes USB vendor/product IDs,
-not unique serial numbers; with several identical adapters, select the
-intended module explicitly.
+Pick the **transmitter module's** USB serial port. Close QGroundControl and
+other programs using that port before connecting. Configure both ELRS ends
+for MAVLink and the flight controller's receiver UART for MAVLink2 at the
+receiver's baud rate. Standalone operation uses ELRS settings saved for Model
+ID 0. These options do not change aircraft or radio parameters.
 
-An RF telemetry interruption does not itself close the USB port. The normal
+A radio may need our outgoing GCS heartbeat before it forwards telemetry.
+With port search off, a silent radio does not cause a switch to another
+connected aircraft. Use **Choose a different port** to select another module.
+Web Serial exposes USB vendor/product IDs, not unique serial numbers;
+with several identical adapters, select the intended module explicitly.
+
+An RF telemetry interruption does not itself close the USB port. Normal
 MAVLink parameter retry/recovery and connection status handling remain in
 effect. Flight behavior on link loss is controlled by the aircraft's failsafe
-parameters, not by this connection profile. Use QGroundControl for flight
-operations; this application remains a configurator.
+parameters. Use QGroundControl for flight operations; this application
+remains a configurator.
 
 USB (WebUSB) — Android
 ----------------------
