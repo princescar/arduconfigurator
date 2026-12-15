@@ -30,4 +30,19 @@ describe('selectGrantedSerialPort', () => {
     const board = fakePort('board')
     expect(selectGrantedSerialPort([board], gone, ARDUPILOT)).toEqual({ port: board, matched: true })
   })
+
+  it('ELRS restores only an unambiguous id match and never an unrelated port', () => {
+    const radio = fakePort('radio')
+    const other = fakePort('other', { usbVendorId: 0x10c4, usbProductId: 0xea60 })
+    expect(selectGrantedSerialPort([other, radio], undefined, ARDUPILOT, false)).toEqual({ port: radio, matched: true })
+    expect(selectGrantedSerialPort([other], radio, ARDUPILOT, false)).toEqual({ port: undefined, matched: false })
+    expect(selectGrantedSerialPort([other], undefined, undefined, false)).toEqual({ port: undefined, matched: false })
+  })
+
+  it('ELRS requires a new pick when identical adapters are ambiguous after reload', () => {
+    const first = fakePort('first')
+    const chosen = fakePort('chosen')
+    expect(selectGrantedSerialPort([first, chosen], undefined, ARDUPILOT, false)).toEqual({ port: undefined, matched: false })
+    expect(selectGrantedSerialPort([first, chosen], chosen, ARDUPILOT, false)).toEqual({ port: chosen, matched: true })
+  })
 })

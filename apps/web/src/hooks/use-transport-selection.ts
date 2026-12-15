@@ -9,6 +9,7 @@ import {
 } from '@arduconfig/transport'
 
 import { desktopSocketsSupported } from '../desktop-bridge'
+import { parseSerialConnectionProfile, type SerialConnectionProfile } from '../serial-connection-settings'
 
 export type TransportMode =
   | 'demo'
@@ -80,6 +81,7 @@ const WEBSOCKET_URL_STORAGE_KEY = 'arduconfig:websocket-url'
 const UDP_TARGET_STORAGE_KEY = 'arduconfig:udp-target'
 const TCP_TARGET_STORAGE_KEY = 'arduconfig:tcp-target'
 const SERIAL_PORT_INFO_STORAGE_KEY = 'arduconfig:web-serial-port'
+const SERIAL_PROFILE_STORAGE_KEY = 'arduconfig:serial-profile'
 
 function defaultTransportMode(webSerialSupported: boolean): TransportMode {
   // WebUSB wins where it is offered at all, which is only where Web Serial
@@ -229,12 +231,19 @@ function persistSerialPortInfo(portInfo: WebSerialPortInfo | undefined): void {
 export function selectGrantedSerialPort(
   ports: readonly WebSerialPortLike[],
   picked: WebSerialPortLike | undefined,
-  rememberedInfo: WebSerialPortInfo | undefined
+  rememberedInfo: WebSerialPortInfo | undefined,
+  allowFallback = true
 ): { port: WebSerialPortLike | undefined; matched: boolean } {
   if (picked && ports.includes(picked)) {
     return { port: picked, matched: true }
   }
-  const matchedPort = ports.find((port) => sameSerialPortInfo(getWebSerialPortInfo(port), rememberedInfo))
+  const matches = ports.filter((port) => sameSerialPortInfo(getWebSerialPortInfo(port), rememberedInfo))
+  // A telemetry radio has no SLCAN sibling to discover. If its handle is gone,
+  // a missing or ambiguous id match needs an explicit pick, not another device.
+  if (!allowFallback) {
+    return { port: matches.length === 1 ? matches[0] : undefined, matched: matches.length === 1 }
+  }
+  const matchedPort = matches[0]
   return { port: matchedPort ?? ports[0], matched: matchedPort !== undefined }
 }
 
@@ -249,6 +258,8 @@ function sameSerialPortInfo(left: WebSerialPortInfo | undefined, right: WebSeria
 export interface TransportSelection {
   transportMode: TransportMode
   setTransportMode: Dispatch<SetStateAction<TransportMode>>
+  serialProfile: SerialConnectionProfile
+  setSerialProfile: Dispatch<SetStateAction<SerialConnectionProfile>>
   websocketUrl: string
   setWebsocketUrl: Dispatch<SetStateAction<string>>
   udpTarget: string
@@ -285,6 +296,9 @@ export interface TransportSelection {
  */
 export function useTransportSelection(webSerialSupported: boolean): TransportSelection {
   const [transportMode, setTransportMode] = useState<TransportMode>(() => readStoredTransportMode(webSerialSupported))
+  const [serialProfile, setSerialProfile] = useState<SerialConnectionProfile>(() =>
+    parseSerialConnectionProfile(readStoredTarget(SERIAL_PROFILE_STORAGE_KEY, 'usb'))
+  )
   const [websocketUrl, setWebsocketUrl] = useState<string>(readStoredWebsocketUrl)
   const [udpTarget, setUdpTarget] = useState<string>(() => readStoredTarget(UDP_TARGET_STORAGE_KEY, DEFAULT_UDP_TARGET))
   const [tcpTarget, setTcpTarget] = useState<string>(() => readStoredTarget(TCP_TARGET_STORAGE_KEY, DEFAULT_TCP_TARGET))
@@ -301,6 +315,10 @@ export function useTransportSelection(webSerialSupported: boolean): TransportSel
   useEffect(() => {
     persistTransportMode(transportMode)
   }, [transportMode])
+
+  useEffect(() => {
+    persistTarget(SERIAL_PROFILE_STORAGE_KEY, serialProfile)
+  }, [serialProfile])
 
   useEffect(() => {
     persistWebsocketUrl(websocketUrl)
@@ -327,11 +345,11 @@ export function useTransportSelection(webSerialSupported: boolean): TransportSel
     }
     try {
       const ports = await getAvailableWebSerialPorts()
-      return selectGrantedSerialPort(ports, pickedSerialPortRef.current, rememberedSerialPortInfo)
+      return selectGrantedSerialPort(ports, pickedSerialPortRef.current, rememberedSerialPortInfo, serialProfile !== 'elrs')
     } catch {
       return { port: undefined, matched: false }
     }
-  }, [rememberedSerialPortInfo, webSerialSupported])
+  }, [rememberedSerialPortInfo, webSerialSupported, serialProfile])
 
   // Re-acquire and COMMIT the current handle. This is exactly what makes
   // a PAGE REFRESH connect: a Cube/Pixhawk re-enumerates over USB CDC as
@@ -372,6 +390,8 @@ export function useTransportSelection(webSerialSupported: boolean): TransportSel
   return {
     transportMode,
     setTransportMode,
+    serialProfile,
+    setSerialProfile,
     websocketUrl,
     setWebsocketUrl,
     udpTarget,

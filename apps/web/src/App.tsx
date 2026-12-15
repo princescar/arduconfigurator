@@ -666,6 +666,8 @@ export function App() {
   const {
     transportMode,
     setTransportMode,
+    serialProfile,
+    setSerialProfile,
     websocketUrl,
     setWebsocketUrl,
     udpTarget,
@@ -723,9 +725,11 @@ export function App() {
         (port) => {
           rememberSelectedSerialPort(port)
         },
-        () => selectedUsbSerialDeviceRef.current
+        () => selectedUsbSerialDeviceRef.current,
+        undefined,
+        serialProfile
       ),
-    [transportMode, websocketUrl, udpTarget, tcpTarget, rememberSelectedSerialPort]
+    [transportMode, websocketUrl, udpTarget, tcpTarget, rememberSelectedSerialPort, serialProfile]
   )
   const snapshot = useRuntimeSnapshot(runtime)
   // The catalog follows the connected vehicle. Pre-connect (or for an
@@ -1713,6 +1717,9 @@ export function App() {
         attemptSerialPortReconnect({
           runtime,
           targetInfo,
+          allowPortScan: serialProfile !== 'elrs',
+          preferredPort: selectedSerialPortRef.current,
+          heartbeatTimeoutMs: serialProfile === 'elrs' ? 12000 : 4000,
           // Point the transport resolver at this handle synchronously; the
           // setSelectedSerialPort state update lags a render.
           setActivePort: (port) => {
@@ -1757,7 +1764,7 @@ export function App() {
         rebootReconnectingRef.current = false
       }
     })()
-  }, [snapshot.connection.kind, transportMode, selectedSerialPort, runtime, rememberSelectedSerialPort, rebootReconnectNonce])
+  }, [snapshot.connection.kind, transportMode, selectedSerialPort, runtime, rememberSelectedSerialPort, rebootReconnectNonce, serialProfile])
 
   // Auto-resume a parameter download that a resetting board keeps interrupting.
   // Field case: a watchdogging FC drops the USB link a few seconds into every
@@ -1812,6 +1819,9 @@ export function App() {
           await attemptSerialPortReconnect({
             runtime,
             targetInfo,
+            allowPortScan: serialProfile !== 'elrs',
+            preferredPort: selectedSerialPortRef.current,
+            heartbeatTimeoutMs: serialProfile === 'elrs' ? 12000 : 4000,
             setActivePort: (port) => {
               selectedSerialPortRef.current = port
             },
@@ -1856,6 +1866,7 @@ export function App() {
     snapshot.connection.kind,
     snapshot.staleLink,
     transportMode,
+    serialProfile,
     selectedSerialPort,
     busyAction,
     runtime,
@@ -3688,7 +3699,7 @@ export function App() {
 
   async function connectAndSync(): Promise<void> {
     await runtime.connect()
-    await runtime.requestParameterList()
+    await runtime.requestParameterList({ timeoutMs: serialProfile === 'elrs' ? 12000 : undefined })
     if (parameterFollowUp?.refreshRequired) {
       await runtime.waitForParameterSync()
       setParameterFollowUp(undefined)
@@ -3726,7 +3737,9 @@ export function App() {
       if (transportMode === 'web-serial') {
         try {
           const grantedPorts = await getAvailableWebSerialPorts()
-          if (grantedPorts.length > 1) {
+          // A radio may be silent until our GCS heartbeat starts its RF link.
+          // Do not probe it and then silently switch to an unrelated USB FC.
+          if (serialProfile === 'usb' && grantedPorts.length > 1) {
             // The operator's pick is probed first and wins when it speaks
             // MAVLink; with two boards plugged in, walking the browser's
             // list from the top landed on the other board.
@@ -9583,6 +9596,8 @@ export function App() {
       <AppHeader
         snapshot={snapshot}
         transportMode={transportMode}
+        serialProfile={serialProfile}
+        onSerialProfileChange={setSerialProfile}
         busyAction={busyAction}
         websocketUrl={websocketUrl}
         webSerialSupported={webSerialSupported}
@@ -9700,6 +9715,8 @@ export function App() {
 	      {showLanding ? (
             <DisconnectedLanding
               transportMode={transportMode}
+              serialProfile={serialProfile}
+              onSerialProfileChange={setSerialProfile}
               onTransportModeChange={setTransportMode}
               webSerialSupported={webSerialSupported}
               webUsbSerialAvailable={webUsbSerialAvailable}

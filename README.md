@@ -1,8 +1,13 @@
 # ArduConfigurator
 
+This fork adds an **ExpressLRS MAVLink** serial connection profile. On the connection screen,
+choose **Serial / USB → ExpressLRS MAVLink · 460800**, select the ELRS transmitter module's
+USB port, and connect. The profile holds DTR and RTS low and is remembered for reconnects.
+See [Getting Connected](wiki/getting-connected.rst) for setup and limitations.
+
 A browser-first configurator for ArduPilot, focused on setup and configuration for FPV multirotors. It targets the same workflow space as `app.betaflight.com`, but for ArduPilot — a guided, configuration-first experience rather than a raw-parameter editor or a general-purpose ground station.
 
-**Live app:** <https://arduconfigurator.com> — runs a bundled in-browser mock runtime, so you can explore the full interface with no hardware connected.
+**Upstream live app:** <https://arduconfigurator.com> — runs a bundled in-browser mock runtime, so you can explore the full interface with no hardware connected. Run this fork locally to use its ELRS connection profile.
 
 ## Preview
 

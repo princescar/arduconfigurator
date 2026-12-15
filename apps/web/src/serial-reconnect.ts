@@ -50,6 +50,9 @@ export interface SerialReconnectAttemptOptions {
   fresh: boolean
   /** Bound on how long to wait for a heartbeat from each candidate. */
   heartbeatTimeoutMs?: number
+  /** Radio links must never scan other adapters when their module is absent. */
+  allowPortScan?: boolean
+  preferredPort?: WebSerialPortLike
   /** Called after a candidate syncs, so the caller can clear follow-up state. */
   onConnected?: () => void
 }
@@ -66,6 +69,8 @@ export async function attemptSerialPortReconnect({
   isCancelled,
   fresh,
   heartbeatTimeoutMs = 4000,
+  allowPortScan = true,
+  preferredPort,
   onConnected
 }: SerialReconnectAttemptOptions): Promise<boolean> {
   let ports: WebSerialPortLike[]
@@ -85,7 +90,13 @@ export async function attemptSerialPortReconnect({
     )
   })
 
-  for (const candidate of matching.length > 0 ? matching : ports) {
+  const candidates = allowPortScan
+    ? matching.length > 0 ? matching : ports
+    : preferredPort && ports.includes(preferredPort)
+      ? [preferredPort]
+      : matching.length === 1 ? matching : []
+
+  for (const candidate of candidates) {
     if (isCancelled()) {
       return false
     }

@@ -198,6 +198,63 @@ test('WebSocketTransport: disconnect() during connect detaches connect-phase lis
   await transport.disconnect()
 })
 
+test('WebSerialTransport applies ELRS DTR/RTS before reporting connected and reapplies them on reconnect', async () => {
+  const events = []
+  const port = {
+    readable: new ReadableStream(),
+    writable: new WritableStream(),
+    async open(options) {
+      events.push(['open', options.baudRate])
+      // Reopening a real port creates fresh streams after cancel().
+      this.readable = new ReadableStream()
+      this.writable = new WritableStream()
+    },
+    async setSignals(signals) { events.push(['signals', signals]) },
+    async close() { events.push(['close']) }
+  }
+  const transport = new WebSerialTransport('elrs', {
+    baudRate: 460800,
+    signals: { dataTerminalReady: false, requestToSend: false },
+    port
+  })
+  transport.onStatus((status) => {
+    if (status.kind === 'connected') events.push(['connected'])
+  })
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await transport.connect()
+    await transport.disconnect()
+  }
+  assert.deepEqual(events, Array.from({ length: 2 }, () => [
+    ['open', 460800],
+    ['signals', { dataTerminalReady: false, requestToSend: false }],
+    ['connected'],
+    ['close']
+  ]).flat())
+})
+
+test('WebSerialTransport closes the port and reports errors when required signal control fails or is unavailable', async () => {
+  for (const signalControl of ['missing', 'rejected']) {
+    let closes = 0
+    const port = {
+      readable: new ReadableStream(),
+      writable: new WritableStream(),
+      async open() {},
+      async close() { closes += 1 },
+      ...(signalControl === 'rejected' ? {
+        async setSignals() { throw new Error('Unable to set serial signals') }
+      } : {})
+    }
+    const transport = new WebSerialTransport('elrs', {
+      baudRate: 460800,
+      signals: { dataTerminalReady: false, requestToSend: false },
+      port
+    })
+    await assert.rejects(() => transport.connect(), signalControl === 'missing' ? /cannot control DTR\/RTS/ : /Unable to set serial signals/)
+    assert.equal(transport.getStatus().kind, 'error')
+    assert.equal(closes, 1)
+  }
+})
+
 test('WebSerialTransport reports an error when the selected port fails to open', async () => {
   const failingPort = {
     readable: {},

@@ -11,7 +11,13 @@ export interface WebSerialPortLike {
   writable: WritableStream<Uint8Array> | null
   open(options: { baudRate: number; bufferSize?: number }): Promise<void>
   close(): Promise<void>
+  setSignals?(signals: WebSerialOutputSignals): Promise<void>
   getInfo?(): WebSerialPortInfo
+}
+
+export interface WebSerialOutputSignals {
+  dataTerminalReady?: boolean
+  requestToSend?: boolean
 }
 
 export interface WebSerialNavigatorLike {
@@ -22,6 +28,8 @@ export interface WebSerialNavigatorLike {
 export interface WebSerialTransportOptions {
   baudRate: number
   bufferSize?: number
+  /** Applied after every open, before any MAVLink traffic is sent. */
+  signals?: WebSerialOutputSignals
   // Either a concrete port, or a resolver invoked at connect() time. The
   // resolver lets the app supply the latest selected port without
   // rebuilding (and thus tearing down) the transport mid-connect.
@@ -145,6 +153,15 @@ export class WebSerialTransport implements Transport {
       this.options.onPortSelected?.(this.port)
       await this.openPortWithStaleHandleRecovery()
       openedPort = true
+      if (this.intentionalDisconnect) {
+        throw new Error('Web Serial connect aborted by disconnect.')
+      }
+      if (this.options.signals) {
+        if (!this.port.setSignals) {
+          throw new Error('This serial port cannot control DTR/RTS, which the selected connection profile requires.')
+        }
+        await this.port.setSignals(this.options.signals)
+      }
       if (this.intentionalDisconnect) {
         throw new Error('Web Serial connect aborted by disconnect.')
       }

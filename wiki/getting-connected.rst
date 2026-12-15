@@ -34,6 +34,35 @@ The default for a flight controller plugged into your computer over USB.
    Windows. If **Serial / USB** is greyed out as *(n/a)*, this browser does not
    have it.
 
+ExpressLRS MAVLink over USB
+-------------------------
+
+Select **Serial / USB**, then **ExpressLRS MAVLink · 460800** as the serial
+connection. Pick the **transmitter module's** USB serial port, not the handset
+or the flight controller. Close QGroundControl and other programs using that
+port before connecting.
+
+The profile uses 460800 baud and sets DTR and RTS low after opening the port,
+before sending MAVLink. Browsers can apply control signals only after open;
+some modules can still briefly reset at open. Configure both ELRS ends for
+MAVLink and configure the flight controller's receiver UART for MAVLink2 at
+the receiver's baud rate. This profile does not change any aircraft or radio
+parameters. Standalone operation uses ELRS settings saved for Model ID 0.
+
+The connection profile is saved in this browser and reused on reconnect.
+ELRS does not run the direct-USB MAVLink/SLCAN port scan: a radio may need our
+outgoing GCS heartbeat before it forwards telemetry, so a silent radio must
+not cause a switch to a different connected aircraft. Use **Choose a different
+port** to select another module. Web Serial exposes USB vendor/product IDs,
+not unique serial numbers; with several identical adapters, select the
+intended module explicitly.
+
+An RF telemetry interruption does not itself close the USB port. The normal
+MAVLink parameter retry/recovery and connection status handling remain in
+effect. Flight behavior on link loss is controlled by the aircraft's failsafe
+parameters, not by this connection profile. Use QGroundControl for flight
+operations; this application remains a configurator.
+
 USB (WebUSB) — Android
 ----------------------
 
