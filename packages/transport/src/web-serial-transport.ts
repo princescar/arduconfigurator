@@ -9,9 +9,15 @@ export interface WebSerialPortInfo {
 export interface WebSerialPortLike {
   readable: ReadableStream<Uint8Array> | null
   writable: WritableStream<Uint8Array> | null
-  open(options: { baudRate: number; bufferSize?: number }): Promise<void>
+  open(options: WebSerialOpenOptions): Promise<void>
   close(): Promise<void>
+  setSignals?(signals: WebSerialOutputSignals): Promise<void>
   getInfo?(): WebSerialPortInfo
+}
+
+export interface WebSerialOutputSignals {
+  dataTerminalReady?: boolean
+  requestToSend?: boolean
 }
 
 export interface WebSerialNavigatorLike {
@@ -19,9 +25,18 @@ export interface WebSerialNavigatorLike {
   getPorts?(): Promise<WebSerialPortLike[]>
 }
 
-export interface WebSerialTransportOptions {
+export interface WebSerialOpenOptions {
   baudRate: number
   bufferSize?: number
+  dataBits?: 7 | 8
+  stopBits?: 1 | 2
+  parity?: 'none' | 'even' | 'odd'
+  flowControl?: 'none' | 'hardware'
+}
+
+export interface WebSerialTransportOptions extends WebSerialOpenOptions {
+  /** Applied after every open, before any MAVLink traffic is sent. */
+  signals?: WebSerialOutputSignals
   // Either a concrete port, or a resolver invoked at connect() time. The
   // resolver lets the app supply the latest selected port without
   // rebuilding (and thus tearing down) the transport mid-connect.
@@ -65,7 +80,11 @@ export class WebSerialTransport implements Transport {
   private async openPortWithStaleHandleRecovery(): Promise<void> {
     const openOptions = {
       baudRate: this.options.baudRate,
-      bufferSize: this.options.bufferSize
+      bufferSize: this.options.bufferSize,
+      ...(this.options.dataBits !== undefined ? { dataBits: this.options.dataBits } : {}),
+      ...(this.options.stopBits !== undefined ? { stopBits: this.options.stopBits } : {}),
+      ...(this.options.parity !== undefined ? { parity: this.options.parity } : {}),
+      ...(this.options.flowControl !== undefined ? { flowControl: this.options.flowControl } : {})
     }
     try {
       await this.port!.open(openOptions)
@@ -145,6 +164,15 @@ export class WebSerialTransport implements Transport {
       this.options.onPortSelected?.(this.port)
       await this.openPortWithStaleHandleRecovery()
       openedPort = true
+      if (this.intentionalDisconnect) {
+        throw new Error('Web Serial connect aborted by disconnect.')
+      }
+      if (this.options.signals) {
+        if (!this.port.setSignals) {
+          throw new Error('This serial port cannot control DTR/RTS, which the selected serial settings require.')
+        }
+        await this.port.setSignals(this.options.signals)
+      }
       if (this.intentionalDisconnect) {
         throw new Error('Web Serial connect aborted by disconnect.')
       }

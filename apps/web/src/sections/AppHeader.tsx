@@ -22,6 +22,8 @@ import {
   type TransportMode
 } from '../hooks/use-transport-selection'
 import type { Theme } from '../theme'
+import type { SerialConnectionSettings } from '../serial-connection-settings'
+import { SerialConnectionOptions } from '../SerialConnectionOptions'
 
 // The wiki is served at arduconfigurator.com/wiki (same-origin subpath). Kept
 // behind a single constant so it's trivial to repoint; opens in a new tab.
@@ -37,6 +39,8 @@ export interface HeaderSensorItem {
 export interface AppHeaderProps {
   snapshot: ConfiguratorSnapshot
   transportMode: TransportMode
+  serialSettings: SerialConnectionSettings
+  onSerialSettingsChange: (settings: SerialConnectionSettings) => void
   busyAction: string | undefined
   websocketUrl: string
   webSerialSupported: boolean
@@ -72,6 +76,8 @@ export interface AppHeaderProps {
 export function AppHeader({
   snapshot,
   transportMode,
+  serialSettings,
+  onSerialSettingsChange,
   busyAction,
   websocketUrl,
   webSerialSupported,
@@ -216,6 +222,11 @@ export function AppHeader({
           {udpSupported ? <option value="udp">UDP (direct)</option> : null}
           {tcpSupported ? <option value="tcp">TCP (direct)</option> : null}
         </select>
+        {transportMode === 'web-serial' ? (
+          <SerialConnectionOptions compact settings={serialSettings} onChange={onSerialSettingsChange}
+            disabled={busyAction !== undefined || snapshot.connection.kind === 'connected' || snapshot.connection.kind === 'connecting'} />
+        ) : null}
+
         {transportMode === 'websocket' ? (
           <input
             data-testid="websocket-url-input"

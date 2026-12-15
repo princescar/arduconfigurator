@@ -154,6 +154,7 @@ import {
   describeRememberedSerialPort
 } from './connection-helpers'
 import { detectMavlinkPort, orderPortsForDetection } from './serial-autodetect'
+import { serialTransportSettings } from './serial-connection-settings'
 import { canApplyParameterChanges, parameterApplyBlockedReason } from './apply-gate'
 import { ALL_MOTOR_TEST_OUTPUT, ALL_MOTOR_TEST_OUTPUT_SIMULTANEOUS, buildMotorTestRequest } from './motor-test-helpers'
 import { canUseGuidedSetupTestingShortcut, readGuidedSetupShortcutSectionId } from './guided-setup-shortcut'
@@ -666,6 +667,8 @@ export function App() {
   const {
     transportMode,
     setTransportMode,
+    serialSettings,
+    setSerialSettings,
     websocketUrl,
     setWebsocketUrl,
     udpTarget,
@@ -723,9 +726,11 @@ export function App() {
         (port) => {
           rememberSelectedSerialPort(port)
         },
-        () => selectedUsbSerialDeviceRef.current
+        () => selectedUsbSerialDeviceRef.current,
+        undefined,
+        serialSettings
       ),
-    [transportMode, websocketUrl, udpTarget, tcpTarget, rememberSelectedSerialPort]
+    [transportMode, websocketUrl, udpTarget, tcpTarget, rememberSelectedSerialPort, serialSettings]
   )
   const snapshot = useRuntimeSnapshot(runtime)
   // The catalog follows the connected vehicle. Pre-connect (or for an
@@ -1713,6 +1718,9 @@ export function App() {
         attemptSerialPortReconnect({
           runtime,
           targetInfo,
+          allowPortScan: serialSettings.autoDetect,
+          preferredPort: selectedSerialPortRef.current,
+          heartbeatTimeoutMs: serialSettings.heartbeatTimeoutMs,
           // Point the transport resolver at this handle synchronously; the
           // setSelectedSerialPort state update lags a render.
           setActivePort: (port) => {
@@ -1757,7 +1765,7 @@ export function App() {
         rebootReconnectingRef.current = false
       }
     })()
-  }, [snapshot.connection.kind, transportMode, selectedSerialPort, runtime, rememberSelectedSerialPort, rebootReconnectNonce])
+  }, [snapshot.connection.kind, transportMode, selectedSerialPort, runtime, rememberSelectedSerialPort, rebootReconnectNonce, serialSettings])
 
   // Auto-resume a parameter download that a resetting board keeps interrupting.
   // Field case: a watchdogging FC drops the USB link a few seconds into every
@@ -1812,6 +1820,9 @@ export function App() {
           await attemptSerialPortReconnect({
             runtime,
             targetInfo,
+            allowPortScan: serialSettings.autoDetect,
+            preferredPort: selectedSerialPortRef.current,
+            heartbeatTimeoutMs: serialSettings.heartbeatTimeoutMs,
             setActivePort: (port) => {
               selectedSerialPortRef.current = port
             },
@@ -1856,6 +1867,7 @@ export function App() {
     snapshot.connection.kind,
     snapshot.staleLink,
     transportMode,
+    serialSettings,
     selectedSerialPort,
     busyAction,
     runtime,
@@ -3688,7 +3700,7 @@ export function App() {
 
   async function connectAndSync(): Promise<void> {
     await runtime.connect()
-    await runtime.requestParameterList()
+    await runtime.requestParameterList({ timeoutMs: transportMode === 'web-serial' ? serialSettings.heartbeatTimeoutMs : undefined })
     if (parameterFollowUp?.refreshRequired) {
       await runtime.waitForParameterSync()
       setParameterFollowUp(undefined)
@@ -3726,12 +3738,14 @@ export function App() {
       if (transportMode === 'web-serial') {
         try {
           const grantedPorts = await getAvailableWebSerialPorts()
-          if (grantedPorts.length > 1) {
+          // A radio may be silent until our GCS heartbeat starts its RF link.
+          // Do not probe it and then silently switch to an unrelated USB FC.
+          if (serialSettings.autoDetect && grantedPorts.length > 1) {
             // The operator's pick is probed first and wins when it speaks
             // MAVLink; with two boards plugged in, walking the browser's
             // list from the top landed on the other board.
             const chosen = selectedSerialPortRef.current
-            const { mavlinkPort } = await detectMavlinkPort(orderPortsForDetection(grantedPorts, chosen), 115200)
+            const { mavlinkPort } = await detectMavlinkPort(orderPortsForDetection(grantedPorts, chosen), serialTransportSettings(serialSettings), serialSettings.heartbeatTimeoutMs)
             if (mavlinkPort) {
               selectedSerialPortRef.current = mavlinkPort
               rememberSelectedSerialPort(mavlinkPort)
@@ -9583,6 +9597,8 @@ export function App() {
       <AppHeader
         snapshot={snapshot}
         transportMode={transportMode}
+        serialSettings={serialSettings}
+        onSerialSettingsChange={setSerialSettings}
         busyAction={busyAction}
         websocketUrl={websocketUrl}
         webSerialSupported={webSerialSupported}
@@ -9700,6 +9716,8 @@ export function App() {
 	      {showLanding ? (
             <DisconnectedLanding
               transportMode={transportMode}
+              serialSettings={serialSettings}
+              onSerialSettingsChange={setSerialSettings}
               onTransportModeChange={setTransportMode}
               webSerialSupported={webSerialSupported}
               webUsbSerialAvailable={webUsbSerialAvailable}
@@ -9716,7 +9734,7 @@ export function App() {
               tcpTargetPlaceholder={DEFAULT_TCP_TARGET}
               connectLabel={connectButtonLabel(snapshot, parameterFollowUp, busyAction)}
               onConnect={() => void handleConnect()}
-              connectDisabled={busyAction !== undefined || snapshot.connection.kind === 'connected'}
+              connectDisabled={busyAction !== undefined || snapshot.connection.kind === 'connected' || snapshot.connection.kind === 'connecting'}
             />
           ) : activeViewId === 'setup' || activeViewId === 'guided-setup' ? (
             <SetupView

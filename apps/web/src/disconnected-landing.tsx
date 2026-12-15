@@ -2,6 +2,8 @@ import { useState, type ChangeEvent } from 'react'
 
 import { FirmwareFlasher } from './firmware/FirmwareFlasher'
 import { relayFirmwareSource, relayHexFirmwareSource } from './firmware/firmware-index-source'
+import type { SerialConnectionSettings } from './serial-connection-settings'
+import { SerialConnectionOptions } from './SerialConnectionOptions'
 
 export type LandingTransportMode =
   | 'demo'
@@ -16,6 +18,8 @@ export type LandingTransportMode =
 
 export interface DisconnectedLandingProps {
   transportMode: LandingTransportMode
+  serialSettings: SerialConnectionSettings
+  onSerialSettingsChange: (settings: SerialConnectionSettings) => void
   onTransportModeChange: (mode: LandingTransportMode) => void
   webSerialSupported: boolean
   /** WebUSB serial is reachable (Android). Adds the USB (WebUSB) option. */
@@ -64,6 +68,8 @@ const CAPABILITIES: readonly CapabilityCard[] = [
 export function DisconnectedLanding(props: DisconnectedLandingProps) {
   const {
     transportMode,
+    serialSettings,
+    onSerialSettingsChange,
     onTransportModeChange,
     webSerialSupported,
     webUsbSerialAvailable = false,
@@ -157,6 +163,10 @@ export function DisconnectedLanding(props: DisconnectedLandingProps) {
               </small>
             ) : null}
           </label>
+
+          {transportMode === 'web-serial' ? (
+            <SerialConnectionOptions settings={serialSettings} onChange={onSerialSettingsChange} disabled={connectDisabled} />
+          ) : null}
 
           {transportMode === 'websocket' ? (
             <label className="landing__field landing__field--wide">
